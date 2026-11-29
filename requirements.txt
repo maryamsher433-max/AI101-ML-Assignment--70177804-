@@ -1,0 +1,10 @@
+numpy
+pandas
+matplotlib
+seaborn
+scikit-learn
+lightgbm
+kagglehub
+torch
+torchvision
+Pillow
