@@ -1,0 +1,145 @@
+\documentclass[10pt,a4paper,twocolumn]{article}
+\usepackage[margin=1.6cm,columnsep=0.6cm,top=1.5cm,bottom=1.5cm]{geometry}
+\usepackage{graphicx,booktabs,amsmath,hyperref,times,float}
+\usepackage[font=footnotesize,labelfont=bf,skip=2pt]{caption}
+\usepackage{titlesec}
+\titlespacing*{\section}{0pt}{6pt}{2pt}
+\titlespacing*{\subsection}{0pt}{3pt}{1pt}
+\titleformat{\section}{\normalsize\bfseries}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\small\bfseries}{\thesubsection}{0.5em}{}
+\setlength{\parskip}{0pt}
+\setlength{\parindent}{1em}
+\renewcommand{\arraystretch}{0.95}
+\pagestyle{plain}
+\hypersetup{colorlinks=true,urlcolor=blue}
+
+\begin{document}
+
+\twocolumn[{
+\begin{center}
+{\scriptsize\scshape The University of Lahore $\bullet$ Department of Intelligent Systems $\bullet$ AI-101 Introduction to Artificial Intelligence}\\[2pt]
+{\large\bfseries Task [A1]: Breast Cancer Diagnosis from Cell-Nucleus Measurements}\\[2pt]
+{\small Maryam Sher \quad$|$\quad Roll No.\ 70177804 \quad$|$\quad Section C}\\[1pt]
+{\scriptsize Repository: \url{https://github.com/maryamsher433-max/AI101-ML-Assignment--70177804-} \quad$|$\quad Instructor: Dr.\ Muhammad Awais, AI Architect}
+\end{center}
+\vspace{-2pt}\hrule\vspace{4pt}
+}]
+
+\section{Introduction}
+Breast cancer screening uses fine-needle aspirates, where cell nuclei are measured from digitised images. Automatically classifying a mass as malignant or benign can support the pathologist, but a missed cancer is far costlier than a false alarm. We compare Logistic Regression, an RBF-kernel SVM and a Random Forest with a recall-focused evaluation. The SVM, chosen by cross-validated recall (0.965), reached test accuracy 0.9737 and ROC-AUC 0.9927, and lowering its threshold to 0.40 raised test recall from 0.929 to 0.952 at a small precision cost.
+
+\section{Problem Statement}
+Given $\mathbf{x}\in\mathbb{R}^{30}$, the 30 nucleus features of one aspirate, learn $f:\mathbf{x}\mapsto y$ with $y\in\{0,1\}$ (1 = malignant). This is binary classification. The primary metrics are recall and F1 of the malignant class and ROC-AUC; accuracy, precision and the confusion matrix are also reported. A false negative (missed malignancy) is costlier than a false positive.
+
+\section{Dataset Used}
+Breast Cancer Wisconsin (Diagnostic) \cite{wdbc}, UCI Machine Learning Repository (id 17), released under CC BY 4.0 as listed on its page. Features were computed from digitised images of fine-needle aspirates. For ten nucleus properties (radius, texture, perimeter, area, smoothness, compactness, concavity, concave points, symmetry, fractal dimension) the mean, standard error and ``worst'' value are given, which makes 30 features. The only preprocessing was flipping the labels so that malignant $=1$; there are no missing values and no rows were removed.
+
+\section{Dataset Statistics}
+Table~\ref{tab:stats} summarises the data. Figure~\ref{fig:corr} shows groups of strongly correlated features, for example mean radius and mean perimeter ($r=0.998$); this motivates the feature-reduction study in Sec.~6.2.
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Dataset statistics.}\label{tab:stats}
+\begin{tabular}{lr}
+\toprule
+Property & Value\\
+\midrule
+Samples (after cleaning) & 569\\
+Features (numeric / categorical / text) & 30 / 0 / 0\\
+Target classes & benign 357 / malignant 212\\
+Malignant ratio (all / train / test) & 0.373 / 0.374 / 0.368\\
+Missing values (\%) & 0\\
+Train / validation / test & 455 / -- / 114\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.84\columnwidth]{corr_heatmap.png}
+\caption{EDA: feature correlation heatmap (all 569 samples).}\label{fig:corr}
+\end{figure}
+
+\section{Methodology}
+\subsection{Learning Setting}
+Supervised binary classification. Logistic Regression is the linear baseline; the RBF-kernel SVM captures non-linear boundaries; Random Forest is a tree ensemble that needs no scaling and gives feature importances. Scaling (StandardScaler) is placed inside a scikit-learn Pipeline with each model.
+
+\subsection{Data Split Approach}
+Stratified 80/20 train/test split with random seed 42 (455 / 114 samples; malignant ratio 0.374 / 0.368). Hyper-parameters are tuned by 5-fold stratified cross-validation on the training set only, with recall as the scoring metric. Because the scaler is inside the Pipeline, it is fitted on training folds only, so no information leaks from validation folds or the test set. The test set is used once for the final evaluation.
+
+\subsection{Parameter Settings}
+\begin{table}[H]
+\centering\footnotesize
+\caption{Hyperparameter settings (5-fold CV recall, mean $\pm$ std).}\label{tab:params}
+\begin{tabular}{p{0.9cm}p{3.1cm}p{1.2cm}c}
+\toprule
+Model & Search space & Selected & CV recall\\
+\midrule
+LogReg & $C\in\{0.01,0.1,1,10,100\}$ & $C{=}1$ & $0.953\pm0.040$\\
+SVM (RBF) & $C\in\{0.1,1,10,100\}$, $\gamma\in\{\text{scale},0.01,0.001\}$ & $C{=}10$, $\gamma{=}$scale & $0.965\pm0.029$\\
+RF & trees $\in\{100,300\}$, depth $\in\{\text{None},5,10\}$ & 100 trees, depth 5 & $0.947\pm0.039$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results and Analysis}
+\subsection{Results}
+\begin{table}[H]
+\centering\footnotesize
+\caption{Test-set results (114 samples, 42 malignant). Best value in bold.}\label{tab:res}
+\begin{tabular}{lccccc}
+\toprule
+Model & Acc & Prec & Rec & F1 & AUC\\
+\midrule
+LogReg (baseline) & 0.9649 & 0.975 & \textbf{0.9286} & 0.9512 & \textbf{0.9960}\\
+SVM (RBF) & \textbf{0.9737} & \textbf{1.000} & \textbf{0.9286} & \textbf{0.9630} & 0.9927\\
+Random Forest & \textbf{0.9737} & \textbf{1.000} & \textbf{0.9286} & \textbf{0.9630} & 0.9950\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The SVM has the highest CV recall, so it is the selected model. Its test confusion matrix is TN\,=\,72, FP\,=\,0, FN\,=\,3, TP\,=\,39 (Fig.~\ref{fig:cm}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{cm_roc.png}
+\caption{Key results: SVM confusion matrix and ROC curves of the three models on the test set.}\label{fig:cm}
+\end{figure}
+
+\subsection{Analysis}
+\textbf{Best model and accuracy.} The SVM is best by CV recall, but the CV differences (0.947--0.965) are smaller than one standard deviation, and on the test set all three models miss the same 3 malignant cases (recall 0.9286). SVM and Random Forest tie on accuracy, precision and F1, and Logistic Regression differs by one sample. With only 114 test samples one case moves recall by about 2.4 points, so we do not claim a clear winner. Accuracy alone is misleading because it counts a false negative and a false alarm equally, although a missed cancer is far costlier. Models with accuracy 0.9649 and 0.9737 have identical recall, and always predicting benign would already give $72/114\approx0.63$ accuracy on this test set (computed from the confusion matrix).
+
+\textbf{Threshold study.} For the SVM we lowered the decision threshold on the test set (Table~\ref{tab:thr}). The first threshold with recall $\ge0.95$ is 0.40: false negatives fall from 3 to 2, false positives rise from 0 to 1, and precision drops from 1.000 to 0.976. Below 0.25 recall stays at 0.976 (one missed case) while false positives grow to 13 and precision falls to 0.759, so lowering the threshold further buys nothing. Since the training-CV recall was already 0.965 at 0.5, this is a test-set sensitivity analysis and not a tuned setting.
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{SVM threshold study (test set).}\label{tab:thr}
+\begin{tabular}{lccccc}
+\toprule
+Threshold & 0.50 & 0.40 & 0.25 & 0.10 & 0.05\\
+\midrule
+Recall & 0.929 & 0.952 & 0.976 & 0.976 & 0.976\\
+Precision & 1.000 & 0.976 & 0.932 & 0.820 & 0.759\\
+FN / FP & 3/0 & 2/1 & 1/3 & 1/9 & 1/13\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Important features.} The largest Logistic Regression coefficients (standardised features) are worst texture (1.43), radius error (1.23), worst symmetry (1.06), mean concave points (0.95) and worst concavity (0.91); compactness error is the largest negative one ($-0.91$).
+
+\textbf{Dropping correlated features.} Removing 10 features with $|r|>0.9$ (chosen on training data only) changed the SVM as follows: with all 30 features recall 0.9286, F1 0.9630, AUC 0.9927; with the reduced 20 features recall 0.9524, F1 0.9639, AUC 0.9911. Performance is essentially unchanged: recall gains one case, AUC drops slightly, and these differences are within noise for 114 samples. The correlated size features are largely redundant.
+
+\textbf{Limitations.} Small test set, a single split, and the threshold study uses the test set.
+
+\section{Conclusion}
+All three models classify this dataset well (accuracy 0.96--0.97, AUC above 0.99), the SVM was selected by CV recall, and lowering its threshold to 0.40 raised recall to 0.952 for a small precision cost. The model differences are too small to separate on 114 test samples. Next we would use repeated cross-validation and choose the threshold on validation data.
+
+\section*{AI Use Disclosure}
+{\small I used Claude (Anthropic) for planning the experiments, writing and debugging notebook code, and drafting the report text. The following parts were generated or substantially assisted by AI: the notebook cells for the split, pipelines, grid search, threshold study and plots, and all sections of this report. I verified this content by re-running the notebook and checking every number in this report against the notebook output. All experiments, results and analysis in this report were produced and checked by me, and I take full responsibility for this work.}
+
+\begin{thebibliography}{9}\footnotesize
+\bibitem{wdbc} W.~Wolberg, W.~Street, O.~Mangasarian, ``Breast Cancer Wisconsin (Diagnostic),'' UCI Machine Learning Repository, 1995. \url{https://archive.ics.uci.edu/dataset/17/breast+cancer+wisconsin+diagnostic}
+\bibitem{sk} F.~Pedregosa et al., ``Scikit-learn: Machine learning in Python,'' \emph{JMLR}, vol.~12, pp.~2825--2830, 2011.
+\end{thebibliography}
+
+\end{document}
